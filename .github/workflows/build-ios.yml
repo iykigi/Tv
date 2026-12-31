@@ -1,0 +1,42 @@
+name: Build iPhone app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Make the Xcode project
+        run: xcodegen generate
+
+      - name: Build the app (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project KurdishChannels.xcodeproj -target KurdishChannels \
+            -configuration Release -sdk iphoneos SYMROOT="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | grep -Ev '^\s*$' | tail -n 120
+
+      - name: Pack the .ipa
+        run: |
+          test -d build/Release-iphoneos/KurdishChannels.app
+          test -f build/Release-iphoneos/KurdishChannels.app/Web/index.html
+          mkdir -p out/Payload
+          cp -R build/Release-iphoneos/KurdishChannels.app out/Payload/
+          cd out && zip -qry KurdishChannels.ipa Payload
+          ls -lh KurdishChannels.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KurdishChannels-ipa
+          path: out/KurdishChannels.ipa
+          retention-days: 30
