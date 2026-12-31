@@ -22,10 +22,11 @@ git remote add origin https://github.com/iykigi/Tv.git
 git push -u origin main
 ```
 
-## ٢. دروستکردنی فایلی .ipa
+## ٢. وەرگرتنی فایلی .ipa
 
-GitHub خۆی دروستی دەکات (نزیکەی ٥ خولەک):
-ڕیپۆکە → **Actions** → **Build iPhone app** → دوایین کار → لە خوارەوە **KurdishChannels-ipa** دابەزێنە و zip ـەکەی بکەرەوە → `KurdishChannels.ipa`
+هەر جارێک شتێک push بکرێت، GitHub خۆی بەرنامەکە دروست دەکات (نزیکەی ١٠ خولەک) و دەیخاتە پەڕەی Releases:
+
+**https://github.com/iykigi/Tv/releases/latest/download/KurdishChannels.ipa**
 
 ## ٣. دامەزراندن لەسەر ئایفۆن لە Windows
 

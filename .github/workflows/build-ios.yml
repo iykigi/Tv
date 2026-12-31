@@ -6,39 +6,64 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: "Mac to build on (macos-15, macos-15-intel, macos-14, macos-26)"
-        default: macos-15
+        description: "Mac to build on (macos-15-intel, macos-15, macos-26)"
+        default: macos-15-intel
         required: false
+
+permissions:
+  contents: write
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 30
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Get XcodeGen
+        run: |
+          curl -fsSL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q xcodegen.zip -d .tools
+          .tools/xcodegen/bin/xcodegen --version
 
       - name: Make the Xcode project
-        run: xcodegen generate
+        run: .tools/xcodegen/bin/xcodegen generate
 
       - name: Build the app (unsigned)
         run: |
           set -o pipefail
           xcodebuild -project KurdishChannels.xcodeproj -target KurdishChannels \
             -configuration Release -sdk iphoneos SYMROOT="$PWD/build" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build 2>&1 | grep -Ev '^\s*$' | tail -n 120
 
+      - name: Check the app
+        run: |
+          APP=build/Release-iphoneos/KurdishChannels.app
+          test -f "$APP/KurdishChannels"
+          test -f "$APP/Web/index.html"
+          test -f "$APP/Assets.car"
+          plutil -p "$APP/Info.plist" | grep -E 'CFBundleDisplayName|CFBundleIdentifier|CFBundleShortVersionString|CFBundleVersion|MinimumOSVersion|UIBackgroundModes' -A1
+          lipo -info "$APP/KurdishChannels"
+          du -sh "$APP"
+
       - name: Pack the .ipa
         run: |
-          test -d build/Release-iphoneos/KurdishChannels.app
-          test -f build/Release-iphoneos/KurdishChannels.app/Web/index.html
           mkdir -p out/Payload
           cp -R build/Release-iphoneos/KurdishChannels.app out/Payload/
           cd out && zip -qry KurdishChannels.ipa Payload
           ls -lh KurdishChannels.ipa
+
+      - name: Put the .ipa on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=app
+          NOTES="Download KurdishChannels.ipa and install it with Sideloadly (Windows) or AltStore. Build ${{ github.run_number }}."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "iPhone app" --notes "$NOTES" --latest
+          gh release edit "$TAG" --notes "$NOTES"
+          gh release upload "$TAG" out/KurdishChannels.ipa --clobber
 
       - uses: actions/upload-artifact@v4
         with:
